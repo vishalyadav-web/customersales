@@ -1,0 +1,33 @@
+{
+    "name": "salespulse/customer-sales-management",
+    "description": "Production-ready Customer & Sales Management Dashboard built with PHP, MySQL, Vanilla JS, and Chart.js",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.0.0",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-session": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        },
+        "files": [
+            "config/constants.php",
+            "includes/functions.php",
+            "includes/auth.php",
+            "includes/csrf.php",
+            "includes/validation.php"
+        ]
+    },
+    "scripts": {
+        "test": [
+            "php tests/validation-tests.php",
+            "php tests/calculation-tests.php"
+        ],
+        "setup": "php bin/setup.php --seed"
+    }
+}

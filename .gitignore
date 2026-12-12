@@ -1,0 +1,8 @@
+# SalesPulse Git Ignore Rules
+storage/logs/*.log
+storage/installed.lock
+config/database.local.php
+.env
+*.zip
+.DS_Store
+Thumbs.db

@@ -1,0 +1,38 @@
+# =====================================================================
+# SalesPulse — Apache Server Security & Directory Configuration
+# =====================================================================
+
+# 1. Disable directory indexing
+Options -Indexes
+
+# 2. Default character encoding
+AddDefaultCharset UTF-8
+
+# 3. Security Headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# 4. Protect private application directories
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Block direct browser access to backend source, database, and storage
+    RewriteRule ^(config|src|database|storage|tests)/.*$ - [F,L]
+    
+    # Block sensitive file extensions
+    RewriteRule \.(sql|env|ini|log|lock|bak|tmp|md)$ - [F,L]
+</IfModule>
+
+# 5. Prevent access to hidden files (dotfiles like .env, .git)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# 6. Specific block for configuration and schema files
+<FilesMatch "\.(sql|log|ini|lock)$">
+    Require all denied
+</FilesMatch>
