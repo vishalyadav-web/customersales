@@ -58,25 +58,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($adminName === '') $errors['admin_name'] = 'Admin name is required.';
         if ($adminEmail === '' || !filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) $errors['admin_email'] = 'Valid admin email is required.';
         if (strlen($adminPass) < 8) $errors['admin_pass'] = 'Password must be at least 8 characters.';
+        if ($dbName === '' || !preg_match('/^[A-Za-z0-9_]+$/', $dbName)) $errors['general'] = 'Database name may only contain letters, numbers, and underscores.';
 
         if (empty($errors)) {
             try {
-                // Test PDO connection
-                $dsnWithoutDb = "mysql:host={$dbHost};port={$dbPort};charset=utf8mb4";
-                $pdo = new PDO($dsnWithoutDb, $dbUser, $dbPass, [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
-                ]);
+                $pdoOptions = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+                if (filter_var(getenv('DB_SSL') ?: 'false', FILTER_VALIDATE_BOOLEAN)) {
+                    $caPath = getenv('DB_SSL_CA') ?: '/etc/ssl/certs/ca-certificates.crt';
+                    if (file_exists($caPath)) {
+                        $pdoOptions[PDO::MYSQL_ATTR_SSL_CA] = $caPath;
+                    }
+                    $pdoOptions[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+                }
 
-                // Create database if not exists
-                $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-                $pdo->exec("USE `{$dbName}`");
+                // Connect and ensure database exists (managed hosts may pre-create it without CREATE DATABASE privilege)
+                try {
+                    $dsnWithDb = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
+                    $pdo = new PDO($dsnWithDb, $dbUser, $dbPass, $pdoOptions);
+                } catch (PDOException $dbConnEx) {
+                    $dsnWithoutDb = "mysql:host={$dbHost};port={$dbPort};charset=utf8mb4";
+                    $pdo = new PDO($dsnWithoutDb, $dbUser, $dbPass, $pdoOptions);
+                    $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+                    $pdo->exec("USE `{$dbName}`");
+                }
+
+                // Strip hardcoded CREATE DATABASE / USE statements so any target DB name works
+                $stripDbDirectives = static function (string $sql): string {
+                    $sql = preg_replace('/CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`?customer_sales_db`?[^;]*;/i', '', $sql);
+                    $sql = preg_replace('/USE\s+`?customer_sales_db`?\s*;/i', '', $sql);
+                    return $sql;
+                };
 
                 // Execute schema.sql
                 $schemaFile = __DIR__ . '/database/schema.sql';
                 if (!file_exists($schemaFile)) {
                     throw new Exception("Schema file not found at: {$schemaFile}");
                 }
-                $schemaSql = file_get_contents($schemaFile);
+                $schemaSql = $stripDbDirectives(file_get_contents($schemaFile));
                 $pdo->exec($schemaSql);
 
                 // Create custom administrator account
@@ -96,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($seedDemo) {
                     $seedFile = __DIR__ . '/database/seed.sql';
                     if (file_exists($seedFile)) {
-                        $seedSql = file_get_contents($seedFile);
+                        $seedSql = $stripDbDirectives(file_get_contents($seedFile));
                         $pdo->exec($seedSql);
                         // Re-ensure custom administrator password isn't overwritten if same email
                         $stmt->execute([
@@ -107,15 +125,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                // Write config/database.php
-                $configContent = "<?php\n/**\n * Customer & Sales Management System\n * Production Database Configuration\n */\n\nreturn [\n    'host'     => '{$dbHost}',\n    'port'     => {$dbPort},\n    'database' => '{$dbName}',\n    'username' => '{$dbUser}',\n    'password' => " . var_export($dbPass, true) . ",\n    'charset'  => 'utf8mb4',\n    'options'  => [\n        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,\n        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,\n        PDO::ATTR_EMULATE_PREPARES   => false,\n        PDO::MYSQL_ATTR_INIT_COMMAND => \"SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci\"\n    ]\n];\n";
-                file_put_contents(__DIR__ . '/config/database.php', $configContent);
+                // Write config/database.php preserving env var overrides
+                $configContent = "<?php\n/**\n * Customer & Sales Management System\n * Database Configuration\n */\n\n\$options = [\n    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,\n    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,\n    PDO::ATTR_EMULATE_PREPARES   => false,\n    PDO::MYSQL_ATTR_INIT_COMMAND => \"SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci\"\n];\n\nif (filter_var(getenv('DB_SSL') ?: 'false', FILTER_VALIDATE_BOOLEAN)) {\n    \$caPath = getenv('DB_SSL_CA') ?: '/etc/ssl/certs/ca-certificates.crt';\n    if (file_exists(\$caPath)) {\n        \$options[PDO::MYSQL_ATTR_SSL_CA] = \$caPath;\n    }\n    \$options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;\n}\n\nreturn [\n    'host'     => getenv('DB_HOST') ?: " . var_export($dbHost, true) . ",\n    'port'     => getenv('DB_PORT') ?: " . (int)$dbPort . ",\n    'database' => getenv('DB_NAME') ?: " . var_export($dbName, true) . ",\n    'username' => getenv('DB_USER') ?: " . var_export($dbUser, true) . ",\n    'password' => getenv('DB_PASS') !== false ? getenv('DB_PASS') : " . var_export($dbPass, true) . ",\n    'charset'  => 'utf8mb4',\n    'options'  => \$options,\n];\n";
+                @file_put_contents(__DIR__ . '/config/database.php', $configContent);
 
                 // Lock installer
                 if (!file_exists(__DIR__ . '/storage')) {
                     @mkdir(__DIR__ . '/storage', 0755, true);
                 }
-                file_put_contents($lockFile, "Installed on " . date('Y-m-d H:i:s') . "\nAdmin: {$adminEmail}\n");
+                @file_put_contents($lockFile, "Installed on " . date('Y-m-d H:i:s') . "\nAdmin: {$adminEmail}\n");
 
                 $step = 'complete';
                 $successMessage = "Installation completed successfully! You can now log in with your administrator account.";
@@ -183,25 +201,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="form-grid-2">
                     <div class="form-group">
                         <label class="form-label">Database Host</label>
-                        <input type="text" name="db_host" class="form-control" value="127.0.0.1" required>
+                        <input type="text" name="db_host" class="form-control" value="<?= e($_POST['db_host'] ?? (getenv('DB_HOST') ?: '127.0.0.1')) ?>" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Database Port</label>
-                        <input type="number" name="db_port" class="form-control" value="3306" required>
+                        <input type="number" name="db_port" class="form-control" value="<?= e($_POST['db_port'] ?? (getenv('DB_PORT') ?: '3306')) ?>" required>
                     </div>
                 </div>
                 <div class="form-grid-3">
                     <div class="form-group">
                         <label class="form-label">Database Name</label>
-                        <input type="text" name="db_name" class="form-control" value="customer_sales_db" required>
+                        <input type="text" name="db_name" class="form-control" value="<?= e($_POST['db_name'] ?? (getenv('DB_NAME') ?: 'customer_sales_db')) ?>" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Database User</label>
-                        <input type="text" name="db_user" class="form-control" value="root" required>
+                        <input type="text" name="db_user" class="form-control" value="<?= e($_POST['db_user'] ?? (getenv('DB_USER') ?: 'root')) ?>" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Database Password</label>
-                        <input type="password" name="db_pass" class="form-control" placeholder="Leave blank if none">
+                        <input type="password" name="db_pass" class="form-control" value="<?= e($_POST['db_pass'] ?? (getenv('DB_PASS') !== false ? getenv('DB_PASS') : '')) ?>" placeholder="Leave blank if none">
                     </div>
                 </div>
 

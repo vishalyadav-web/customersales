@@ -5,7 +5,10 @@
  */
 
 // Determine base URL dynamically if not explicitly specified
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443) ? 'https://' : 'http://';
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+    || (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+$protocol = $isHttps ? 'https://' : 'http://';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost:8000';
 $scriptDir = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])) : '';
 // Strip trailing slashes or subfolder prefixes to find root
@@ -18,10 +21,10 @@ $autoBaseUrl = rtrim($protocol . $host . $cleanBase, '/');
 return [
     'name'           => 'Customer & Sales Hub',
     'env'            => getenv('APP_ENV') ?: 'development',
-    'debug'          => getenv('APP_DEBUG') !== false ? (bool)getenv('APP_DEBUG') : true,
+    'debug'          => getenv('APP_DEBUG') !== false ? filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN) : true,
     'base_url'       => getenv('APP_URL') ?: $autoBaseUrl,
     'timezone'       => getenv('APP_TIMEZONE') ?: 'Asia/Kolkata',
-    'session_secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+    'session_secure' => $isHttps,
     'currency'       => '₹',
     'currency_code'  => 'INR',
 ];

@@ -1,0 +1,8 @@
+.git
+.gitignore
+*.zip
+.env
+config/database.local.php
+storage/installed.lock
+storage/logs/*.log
+tests/
