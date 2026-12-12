@@ -184,11 +184,12 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="1" 
                     id="quantity" 
                     name="quantity" 
                     class="form-control <?= !empty($formErrors['quantity']) ? 'is-invalid' : '' ?>"
-                    value="<?= e($formData['quantity'] ?? '1.00') ?>"
+                    value="<?= e($formData['quantity'] ?? '1') ?>"
                     required
                 >
                 <?php if (!empty($formErrors['quantity'])): ?>
@@ -204,12 +205,13 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="0" 
                     id="sales_amount" 
                     name="sales_amount" 
                     class="form-control <?= !empty($formErrors['sales_amount']) ? 'is-invalid' : '' ?>"
                     value="<?= e($formData['sales_amount'] ?? '') ?>"
-                    placeholder="0.00"
+                    placeholder="0"
                     required
                 >
                 <?php if (!empty($formErrors['sales_amount'])): ?>
@@ -223,12 +225,13 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="0" 
                     id="cost_amount" 
                     name="cost_amount" 
                     class="form-control <?= !empty($formErrors['cost_amount']) ? 'is-invalid' : '' ?>"
-                    value="<?= e($formData['cost_amount'] ?? '0.00') ?>"
-                    placeholder="0.00"
+                    value="<?= e($formData['cost_amount'] ?? '0') ?>"
+                    placeholder="0"
                 >
                 <span class="form-text">Direct costs to fulfill this order</span>
                 <?php if (!empty($formErrors['cost_amount'])): ?>
@@ -242,7 +245,7 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
                     id="profit_amount" 
                     name="profit_amount" 
                     class="form-control"
@@ -305,12 +308,13 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="0" 
                     id="paid_amount" 
                     name="paid_amount" 
                     class="form-control <?= !empty($formErrors['paid_amount']) ? 'is-invalid' : '' ?>"
                     value="<?= e($formData['paid_amount'] ?? '') ?>"
-                    placeholder="0.00"
+                    placeholder="0"
                 >
                 <span class="form-text" id="remainingBalanceText">Balance due: <?= $currency ?> 0.00</span>
                 <?php if (!empty($formErrors['paid_amount'])): ?>
@@ -425,7 +429,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const profit = sales - cost;
         const margin = sales > 0 ? ((profit / sales) * 100).toFixed(1) : 0;
 
-        profitInput.value = profit.toFixed(2);
+        profitInput.value = Number.isInteger(profit) ? String(profit) : profit.toFixed(2);
         previewSales.textContent = currency + ' ' + sales.toLocaleString(undefined, {minimumFractionDigits: 2});
         previewCost.textContent = currency + ' ' + cost.toLocaleString(undefined, {minimumFractionDigits: 2});
         previewProfit.textContent = currency + ' ' + profit.toLocaleString(undefined, {minimumFractionDigits: 2});

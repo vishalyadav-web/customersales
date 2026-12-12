@@ -137,3 +137,25 @@ function status_badge_html(string $status): string
 
     return "<span class=\"badge {$class}\">{$icon}{$sanitized}</span>";
 }
+
+/**
+ * Format numeric values for integer-stepped HTML inputs without losing non-zero decimals
+ */
+function format_input_number(float|int|string|null $value, string $fallback = ''): string
+{
+    if ($value === null || $value === '') {
+        return $fallback;
+    }
+    $str = trim((string)$value);
+    if ($str === '') {
+        return $fallback;
+    }
+    if (str_contains($str, '.')) {
+        $str = rtrim(rtrim($str, '0'), '.');
+        if ($str === '' || $str === '-') {
+            $str = '0';
+        }
+    }
+    return $str;
+}
+

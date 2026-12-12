@@ -118,11 +118,12 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="1" 
                     id="quantity" 
                     name="quantity" 
                     class="form-control"
-                    value="<?= e($txn['quantity']) ?>"
+                    value="<?= e(format_input_number($txn['quantity'], '1')) ?>"
                     required
                 >
             </div>
@@ -135,11 +136,12 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="0" 
                     id="sales_amount" 
                     name="sales_amount" 
                     class="form-control"
-                    value="<?= e($txn['sales_amount']) ?>"
+                    value="<?= e(format_input_number($txn['sales_amount'])) ?>"
                     required
                 >
             </div>
@@ -150,11 +152,12 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="0" 
                     id="cost_amount" 
                     name="cost_amount" 
                     class="form-control"
-                    value="<?= e($txn['cost_amount']) ?>"
+                    value="<?= e(format_input_number($txn['cost_amount'], '0')) ?>"
                 >
             </div>
 
@@ -164,11 +167,11 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
                     id="profit_amount" 
                     name="profit_amount" 
                     class="form-control"
-                    value="<?= e($txn['profit_amount']) ?>"
+                    value="<?= e(format_input_number($txn['profit_amount'])) ?>"
                 >
             </div>
         </div>
@@ -191,11 +194,12 @@ include INCLUDES_PATH . '/header.php';
                 </label>
                 <input 
                     type="number" 
-                    step="0.01" 
+                    step="1" 
+                    min="0" 
                     id="paid_amount" 
                     name="paid_amount" 
                     class="form-control"
-                    value="<?= e($txn['paid_amount']) ?>"
+                    value="<?= e(format_input_number($txn['paid_amount'], '0')) ?>"
                 >
             </div>
 
@@ -240,7 +244,8 @@ document.addEventListener('DOMContentLoaded', function () {
     function recalc() {
         const sales = parseFloat(salesInput.value) || 0;
         const cost = parseFloat(costInput.value) || 0;
-        profitInput.value = (sales - cost).toFixed(2);
+        const profit = sales - cost;
+        profitInput.value = Number.isInteger(profit) ? String(profit) : profit.toFixed(2);
     }
 
     salesInput.addEventListener('input', recalc);
