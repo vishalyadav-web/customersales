@@ -11,7 +11,7 @@ use App\Repositories\CustomerRepository;
 AuthMiddleware::requireLogin();
 
 $customerRepo = new CustomerRepository();
-$customers = $customerRepo->search('', 100);
+$customers = $customerRepo->search('', 1000);
 
 // Retrieve preserved form data and validation errors from session if any
 $formData = $_SESSION['form_data'] ?? [];

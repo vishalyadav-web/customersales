@@ -63,7 +63,7 @@ class CsrfMiddleware
                     exit;
                 }
 
-                $_SESSION['flash_error'] = 'Invalid or expired security token. Please retry.';
+                set_flash('error', 'Invalid or expired security token. Please retry.');
                 $referrer = $_SERVER['HTTP_REFERER'] ?? get_base_url() . '/index.php';
                 header("Location: {$referrer}");
                 exit;

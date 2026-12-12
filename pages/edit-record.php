@@ -26,7 +26,7 @@ if (!$txn) {
 }
 
 $customerRepo = new CustomerRepository();
-$customers = $customerRepo->search('', 100);
+$customers = $customerRepo->search('', 1000);
 
 $formErrors = $_SESSION['form_errors'] ?? [];
 unset($_SESSION['form_errors']);

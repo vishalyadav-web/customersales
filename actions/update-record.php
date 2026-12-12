@@ -26,6 +26,6 @@ if ($result['success']) {
     redirect('pages/records.php');
 } else {
     $_SESSION['form_errors'] = $result['errors'];
-    set_flash('error', 'Please resolve the highlighted validation errors.');
+    set_flash('error', $result['errors']['general'] ?? 'Please resolve the highlighted validation errors.');
     redirect("pages/edit-record.php?id={$id}");
 }

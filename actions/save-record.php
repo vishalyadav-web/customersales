@@ -24,6 +24,6 @@ if ($result['success']) {
 } else {
     $_SESSION['form_data'] = $_POST;
     $_SESSION['form_errors'] = $result['errors'];
-    set_flash('error', 'Please resolve the highlighted validation errors.');
+    set_flash('error', $result['errors']['general'] ?? 'Please resolve the highlighted validation errors.');
     redirect('pages/add-record.php');
 }

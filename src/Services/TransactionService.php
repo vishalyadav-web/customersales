@@ -91,22 +91,29 @@ class TransactionService
             $errors['product_service'] = 'Description cannot exceed 255 characters.';
         }
 
-        // Quantity
+        // Quantity (DECIMAL(10,2) max 99999999.99)
         $quantity = filter_var($data['quantity'] ?? 1, FILTER_VALIDATE_FLOAT);
         if ($quantity === false || $quantity <= 0) {
             $errors['quantity'] = 'Quantity must be a positive number.';
+        } elseif ($quantity > 99999999.99) {
+            $errors['quantity'] = 'Quantity exceeds the maximum allowed limit.';
         }
 
-        // Sales Amount
+        // Sales Amount (DECIMAL(12,2) max 9999999999.99)
         $salesAmount = filter_var($data['sales_amount'] ?? null, FILTER_VALIDATE_FLOAT);
         if ($salesAmount === false || $salesAmount <= 0) {
             $errors['sales_amount'] = 'Sales amount must be greater than zero.';
+        } elseif ($salesAmount > 9999999999.99) {
+            $errors['sales_amount'] = 'Sales amount exceeds the maximum allowed limit.';
         }
 
         // Cost Amount (optional, defaults to 0)
-        $costAmount = filter_var($data['cost_amount'] ?? 0, FILTER_VALIDATE_FLOAT);
+        $costInput = ($data['cost_amount'] ?? '') === '' ? 0 : $data['cost_amount'];
+        $costAmount = filter_var($costInput, FILTER_VALIDATE_FLOAT);
         if ($costAmount === false || $costAmount < 0) {
             $errors['cost_amount'] = 'Cost amount must be zero or positive.';
+        } elseif ($costAmount > 9999999999.99) {
+            $errors['cost_amount'] = 'Cost amount exceeds the maximum allowed limit.';
         }
 
         // Profit calculation validation
@@ -122,7 +129,8 @@ class TransactionService
             $errors['payment_status'] = 'Invalid payment status selected.';
         }
 
-        $paidAmount = filter_var($data['paid_amount'] ?? 0, FILTER_VALIDATE_FLOAT);
+        $paidInput = ($data['paid_amount'] ?? '') === '' ? 0 : $data['paid_amount'];
+        $paidAmount = filter_var($paidInput, FILTER_VALIDATE_FLOAT);
         if ($status === 'Partial') {
             if ($paidAmount === false || $paidAmount <= 0) {
                 $errors['paid_amount'] = 'For partial payment, please enter the amount received so far (must be > 0).';
@@ -271,22 +279,35 @@ class TransactionService
             $paidAmount = round((float)($data['paid_amount'] ?? 0), 2);
         }
 
-        $this->transactionRepo->update($id, [
-            'customer_id'      => (int)$data['customer_id'],
-            'transaction_date' => $data['transaction_date'],
-            'product_service'  => trim($data['product_service']),
-            'quantity'         => $quantity,
-            'unit_price'       => $unitPrice,
-            'sales_amount'     => $salesAmount,
-            'cost_amount'      => $costAmount,
-            'profit_amount'    => $profitAmount,
-            'paid_amount'      => $paidAmount,
-            'payment_status'   => $status,
-            'payment_method'   => $data['payment_method'],
-            'notes'            => !empty($data['notes']) ? trim($data['notes']) : null,
-        ]);
+        Database::beginTransaction();
 
-        return ['success' => true, 'id' => $id, 'message' => "Transaction {$existing['invoice_no']} updated successfully."];
+        try {
+            $this->transactionRepo->update($id, [
+                'customer_id'      => (int)$data['customer_id'],
+                'transaction_date' => $data['transaction_date'],
+                'product_service'  => trim($data['product_service']),
+                'quantity'         => $quantity,
+                'unit_price'       => $unitPrice,
+                'sales_amount'     => $salesAmount,
+                'cost_amount'      => $costAmount,
+                'profit_amount'    => $profitAmount,
+                'paid_amount'      => $paidAmount,
+                'payment_status'   => $status,
+                'payment_method'   => $data['payment_method'],
+                'notes'            => !empty($data['notes']) ? trim($data['notes']) : null,
+            ]);
+
+            Database::commit();
+
+            return ['success' => true, 'id' => $id, 'message' => "Transaction {$existing['invoice_no']} updated successfully."];
+        } catch (Exception $e) {
+            Database::rollBack();
+            error_log("Transaction Update Error: " . $e->getMessage());
+            return [
+                'success' => false,
+                'errors'  => ['general' => 'Failed to update transaction due to a server error. Please try again.']
+            ];
+        }
     }
 
     public function archiveTransaction(int $id): array

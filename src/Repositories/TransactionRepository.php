@@ -36,28 +36,42 @@ class TransactionRepository
     public function generateInvoiceNo(): string
     {
         $year = date('Y');
-        $prefix = "INV-{$year}-";
+        $rawPrefix = function_exists('get_setting') ? (string)get_setting('invoice_prefix', 'INV-') : 'INV-';
+        $basePrefix = trim($rawPrefix) !== '' ? trim($rawPrefix) : 'INV-';
+        if (!str_ends_with($basePrefix, '-')) {
+            $basePrefix .= '-';
+        }
+        $prefix = "{$basePrefix}{$year}-";
 
         $stmt = $this->db->prepare(
-            "SELECT invoice_no FROM transactions 
-             WHERE invoice_no LIKE :prefix 
-             ORDER BY id DESC LIMIT 1"
+            "SELECT invoice_no FROM transactions WHERE invoice_no LIKE :prefix"
         );
         $stmt->execute([':prefix' => "{$prefix}%"]);
-        $lastInvoice = $stmt->fetchColumn();
 
-        if ($lastInvoice) {
-            $numPart = (int)substr($lastInvoice, strlen($prefix));
-            $nextNum = str_pad((string)($numPart + 1), 4, '0', STR_PAD_LEFT);
-        } else {
-            // Count total transactions this year to avoid collisions
-            $stmtCount = $this->db->prepare("SELECT COUNT(*) FROM transactions WHERE YEAR(transaction_date) = :year");
-            $stmtCount->execute([':year' => $year]);
-            $count = (int)$stmtCount->fetchColumn();
-            $nextNum = str_pad((string)($count + 1), 4, '0', STR_PAD_LEFT);
+        $maxNum = 0;
+        $prefixLen = strlen($prefix);
+        while (($inv = $stmt->fetchColumn()) !== false) {
+            $suffix = substr((string)$inv, $prefixLen);
+            if (ctype_digit($suffix)) {
+                $num = (int)$suffix;
+                if ($num > $maxNum) {
+                    $maxNum = $num;
+                }
+            }
         }
 
-        return $prefix . $nextNum;
+        $next = $maxNum + 1;
+        $checkStmt = $this->db->prepare("SELECT 1 FROM transactions WHERE invoice_no = :inv LIMIT 1");
+        do {
+            $candidate = $prefix . str_pad((string)$next, 4, '0', STR_PAD_LEFT);
+            $checkStmt->execute([':inv' => $candidate]);
+            $exists = (bool)$checkStmt->fetchColumn();
+            if ($exists) {
+                $next++;
+            }
+        } while ($exists);
+
+        return $candidate;
     }
 
     public function listAll(array $params = []): array
