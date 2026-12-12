@@ -6,12 +6,23 @@
 
 require_once __DIR__ . '/includes/bootstrap.php';
 
-// If system is not configured yet, redirect to setup
+// If system is not configured/installed yet, redirect to setup
 $configFile = __DIR__ . '/config/database.php';
 $lockFile = __DIR__ . '/storage/installed.lock';
 
-if (!file_exists($configFile) && !file_exists($lockFile)) {
-    redirect('setup.php');
+if (!file_exists($lockFile)) {
+    $needsSetup = !file_exists($configFile);
+    if (!$needsSetup) {
+        try {
+            $db = App\Database::getConnection();
+            $db->query("SELECT 1 FROM users LIMIT 1");
+        } catch (Throwable $e) {
+            $needsSetup = true;
+        }
+    }
+    if ($needsSetup) {
+        redirect('setup.php');
+    }
 }
 
 if (is_logged_in()) {
